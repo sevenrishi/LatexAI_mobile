@@ -1,13 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import {
-  ActivityIndicator,
   Animated,
   StyleSheet,
   View,
 } from 'react-native';
 import { useTheme } from '../../theme';
 import { Typography, Button, Icon } from '../../components/ui';
-import { KolomlyIcon, KolomlyLogo } from '../../components/brand';
+import { ScreenLoader } from '../../components/feedback/ScreenLoader';
 import { useAuthStore } from '../../store/authStore';
 
 export interface SplashScreenProps {
@@ -120,12 +119,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
           },
         ]}
       >
-        <View style={styles.logoContainer}>
-          <KolomlyIcon size={64} color="#ECB12D" />
-        </View>
-
-        <KolomlyLogo width={210} height={79} color="#ECB12D" style={styles.brandLogo} />
-
+        {/* Screen Reader Elements for Accessibility & Testing */}
         <Typography variant="h1" weight="bold" color="brand" style={styles.srOnly} accessibilityRole="header">
           Kolomly
         </Typography>
@@ -133,7 +127,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
         <Typography
           variant="body"
           color="secondary"
-          style={styles.subtitle}
+          style={styles.srOnly}
         >
           AI-Powered ATS LaTeX Resumes
         </Typography>
@@ -155,13 +149,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
             />
           </View>
         ) : (
-          <View style={styles.loaderContainer}>
-            <ActivityIndicator
-              size="small"
-              color={theme.colors.primary}
-              testID="splash-loader"
-            />
-          </View>
+          <ScreenLoader testID="splash-loader" spinnerSize={104} iconSize={52} />
         )}
       </Animated.View>
     </View>
