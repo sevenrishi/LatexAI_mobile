@@ -401,7 +401,7 @@ export const AtsCheckerScreen: React.FC = () => {
             <Button
               title="Tailor with Kolomly Engine"
               variant="secondary"
-              leftIcon={<Icon name="Sparkles" size={16} color={theme.colors.textPrimary} />}
+              leftIcon={<Icon name="Target" size={16} color={theme.colors.textPrimary} />}
               onPress={() => navigation.navigate('NewGeneration', {})}
               testID="btn-checker-cta-tailor"
               style={{ marginTop: 8 }}

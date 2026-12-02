@@ -137,7 +137,7 @@ export const WelcomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => 
                   { backgroundColor: theme.colors.primaryLight + '20' },
                 ]}
               >
-                <Icon name="Sparkles" size={18} color={theme.colors.primary} />
+                <Icon name="Target" size={18} color={theme.colors.primary} />
               </View>
               <View style={styles.featureTextWrapper}>
                 <Typography variant="bodySm" weight="semibold">

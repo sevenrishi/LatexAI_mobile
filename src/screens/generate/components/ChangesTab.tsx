@@ -225,7 +225,7 @@ export const ChangesTab: React.FC<ChangesTabProps> = ({
         testID="ai-notes-card"
       >
         <View style={styles.cardHeader}>
-          <Icon name="Sparkles" size={18} color={theme.colors.primary} />
+          <Icon name="SlidersHorizontal" size={18} color={theme.colors.primary} />
           <Typography variant="body" weight="semibold" style={styles.cardTitle}>
             AI Optimization Summary
           </Typography>
@@ -367,7 +367,7 @@ export const ChangesTab: React.FC<ChangesTabProps> = ({
                 <Chip
                   label="Tailored Summary"
                   variant="success"
-                  leftIcon={<Icon name="Sparkles" size={12} color={theme.colors.scoreHigh} />}
+                  leftIcon={<Icon name="Zap" size={12} color={theme.colors.scoreHigh} />}
                   style={styles.diffTagChip}
                 />
               </View>
@@ -558,7 +558,7 @@ export const ChangesTab: React.FC<ChangesTabProps> = ({
                 key={idx}
                 label={sk.name}
                 variant="primary"
-                leftIcon={<Icon name="Sparkles" size={12} color={theme.colors.primary} />}
+                leftIcon={<Icon name="Tag" size={12} color={theme.colors.primary} />}
                 style={styles.skillChip}
               />
             ))}

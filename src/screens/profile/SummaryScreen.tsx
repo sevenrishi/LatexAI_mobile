@@ -78,7 +78,7 @@ export const SummaryScreen: React.FC = () => {
         {/* ATS Tips Card */}
         <Card variant="elevated" style={styles.tipsCard}>
           <View style={styles.tipsHeader}>
-            <Icon name="Sparkles" size={18} color={theme.colors.primary} />
+            <Icon name="Lightbulb" size={18} color={theme.colors.primary} />
             <Typography
               variant="body"
               weight="bold"

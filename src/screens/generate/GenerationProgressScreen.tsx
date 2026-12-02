@@ -612,7 +612,7 @@ export const GenerationProgressScreen: React.FC = () => {
               testID="rotating-tip-card"
             >
               <View style={styles.tipHeader}>
-                <Icon name="Sparkles" size={16} color={theme.colors.primary} />
+                <Icon name="Lightbulb" size={16} color={theme.colors.primary} />
                 <Typography
                   variant="label"
                   weight="bold"

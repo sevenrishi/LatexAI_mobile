@@ -729,7 +729,7 @@ export const NewGenerationScreen: React.FC = () => {
               createGenerationMutation.isPending ? (
                 <ActivityIndicator size="small" color="#FFFFFF" />
               ) : (
-                <Icon name="Sparkles" size={20} color="#FFFFFF" />
+                <Icon name="Wand2" size={20} color="#FFFFFF" />
               )
             }
             onPress={handleSubmit}

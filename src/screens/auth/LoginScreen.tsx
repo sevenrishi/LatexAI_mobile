@@ -235,7 +235,7 @@ export const LoginScreen: React.FC<{ navigation: any; route?: any }> = ({
               fullWidth
               loading={isLoading}
               onPress={handleDemoLogin}
-              leftIcon={<Icon name="Sparkles" size={18} color={theme.colors.primary} />}
+              leftIcon={<Icon name="KeyRound" size={18} color={theme.colors.primary} />}
               style={styles.demoBtn}
               testID="demo-login-button"
             />
