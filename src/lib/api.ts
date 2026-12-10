@@ -35,36 +35,64 @@ export const registerMockHandler = (
 
 class ApiClient {
   private baseUrl: string;
+  private refreshPromise: Promise<string | null> | null = null;
 
   constructor(baseUrl: string) {
     this.baseUrl = baseUrl.replace(/\/$/, '');
   }
 
   private async getAuthToken(): Promise<string | null> {
+    // Fast path: read in-memory Zustand session first to avoid SecureStore/AsyncStorage I/O per request
+    try {
+      const { useAuthStore } = require('../store/authStore');
+      const state = useAuthStore.getState();
+      const memToken: string | undefined = state?.session?.accessToken;
+      const expiresAt: number | undefined = state?.session?.expiresAt;
+      if (memToken && (!expiresAt || expiresAt * 1000 > Date.now() + 15_000)) {
+        return memToken;
+      }
+    } catch {}
+
     try {
       const { data } = await supabase.auth.getSession();
       if (data?.session?.access_token) {
         return data.session.access_token;
       }
     } catch {}
-    try {
-      const { useAuthStore } = require('../store/authStore');
-      return useAuthStore.getState()?.session?.accessToken || null;
-    } catch {
-      return null;
-    }
+    return null;
   }
 
   private async refreshSession(): Promise<string | null> {
-    try {
-      const { data, error } = await supabase.auth.refreshSession();
-      if (error || !data.session) {
-        return null;
-      }
-      return data.session.access_token;
-    } catch {
-      return null;
+    if (this.refreshPromise) {
+      return this.refreshPromise;
     }
+
+    this.refreshPromise = (async () => {
+      try {
+        const { data, error } = await supabase.auth.refreshSession();
+        if (error || !data.session) {
+          return null;
+        }
+        try {
+          const { useAuthStore } = require('../store/authStore');
+          const cur = useAuthStore.getState();
+          if (cur?.setSession) {
+            cur.setSession({
+              accessToken: data.session.access_token,
+              refreshToken: data.session.refresh_token,
+              expiresAt: data.session.expires_at || 0,
+            });
+          }
+        } catch {}
+        return data.session.access_token;
+      } catch {
+        return null;
+      } finally {
+        this.refreshPromise = null;
+      }
+    })();
+
+    return this.refreshPromise;
   }
 
   private buildUrl(

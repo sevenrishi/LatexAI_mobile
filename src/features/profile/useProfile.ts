@@ -2,9 +2,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import {
   ConfirmImportPayload,
+  Education,
+  Project,
   ResumeImportDraft,
   SkillCategory,
   UserProfile,
+  WorkExperience,
 } from '../../types/user';
 
 export type ProfileSection =
@@ -22,14 +25,137 @@ export const PROFILE_KEYS = {
 };
 
 /**
+ * Converts backend flat SkillItem[] ({ id, name, category }) or mixed arrays
+ * into mobile SkillCategory[] ({ category, skills: string[] }).
+ */
+export function normalizeSkillsToCategories(rawSkills: unknown): SkillCategory[] {
+  if (!Array.isArray(rawSkills) || rawSkills.length === 0) {
+    return [];
+  }
+
+  // Already grouped as SkillCategory[]
+  if (rawSkills.every((item) => item && typeof item === 'object' && Array.isArray((item as any).skills))) {
+    return rawSkills as SkillCategory[];
+  }
+
+  const grouped = new Map<string, string[]>();
+  for (const item of rawSkills) {
+    if (typeof item === 'string') {
+      const cat = 'Other';
+      const list = grouped.get(cat) || [];
+      if (!list.includes(item)) list.push(item);
+      grouped.set(cat, list);
+    } else if (item && typeof item === 'object') {
+      const obj = item as { name?: string; category?: string; skills?: string[] };
+      if (Array.isArray(obj.skills)) {
+        const cat = obj.category || 'Other';
+        const list = grouped.get(cat) || [];
+        for (const s of obj.skills) {
+          if (s && !list.includes(s)) list.push(s);
+        }
+        grouped.set(cat, list);
+      } else if (obj.name) {
+        const cat = obj.category || 'Other';
+        const list = grouped.get(cat) || [];
+        if (!list.includes(obj.name)) list.push(obj.name);
+        grouped.set(cat, list);
+      }
+    }
+  }
+
+  return Array.from(grouped.entries()).map(([category, skills]) => ({
+    category,
+    skills,
+  }));
+}
+
+/**
+ * Normalizes backend FullProfile response (flat contact fields, flat skills[],
+ * completeness.percentage) into the mobile UserProfile shape.
+ * Passes through already-normalized UserProfile objects unchanged.
+ */
+export function normalizeProfileResponse(raw: any): UserProfile {
+  if (!raw || typeof raw !== 'object') {
+    return raw;
+  }
+
+  const isAlreadyNormalized =
+    Boolean(raw.contact) &&
+    typeof raw.completenessPercent === 'number' &&
+    (!Array.isArray(raw.skills) ||
+      raw.skills.length === 0 ||
+      Array.isArray(raw.skills[0]?.skills));
+
+  if (isAlreadyNormalized) {
+    return raw as UserProfile;
+  }
+
+  const contactSrc = raw.contact || {};
+  const contact = {
+    fullName: contactSrc.fullName ?? raw.fullName ?? '',
+    email: contactSrc.email ?? raw.email ?? '',
+    phone: contactSrc.phone ?? raw.phone ?? '',
+    location: contactSrc.location ?? raw.location ?? '',
+    headline: contactSrc.headline ?? raw.headline ?? '',
+    website: contactSrc.website ?? raw.website ?? '',
+    linkedin: contactSrc.linkedin ?? raw.linkedin ?? '',
+    github: contactSrc.github ?? raw.github ?? '',
+    customLinks: contactSrc.customLinks ?? raw.customLinks ?? [],
+  };
+
+  const experience: WorkExperience[] = Array.isArray(raw.experience)
+    ? raw.experience.map((e: any) => ({
+        ...e,
+        title: e.title ?? e.position ?? '',
+        position: e.position ?? e.title ?? '',
+        current: Boolean(e.current ?? e.isCurrent),
+        isCurrent: Boolean(e.isCurrent ?? e.current),
+        bullets: Array.isArray(e.bullets) ? e.bullets : [],
+      }))
+    : [];
+
+  const education: Education[] = Array.isArray(raw.education) ? raw.education : [];
+
+  const projects: Project[] = Array.isArray(raw.projects)
+    ? raw.projects.map((p: any) => ({
+        ...p,
+        title: p.title ?? p.name ?? '',
+        name: p.name ?? p.title ?? '',
+        techStack: p.techStack ?? p.technologies ?? [],
+        technologies: p.technologies ?? p.techStack ?? [],
+      }))
+    : [];
+
+  const certifications = Array.isArray(raw.certifications) ? raw.certifications : [];
+
+  return {
+    id: raw.id || '',
+    userId: raw.userId || raw.id || '',
+    contact,
+    headline: raw.headline ?? contact.headline ?? '',
+    summary: raw.summary ?? '',
+    experience,
+    education,
+    skills: normalizeSkillsToCategories(raw.skills),
+    certifications,
+    projects,
+    completenessPercent:
+      typeof raw.completenessPercent === 'number'
+        ? raw.completenessPercent
+        : raw.completeness?.percentage ?? 0,
+    updatedAt: raw.updatedAt,
+  };
+}
+
+/**
  * Hook to fetch the full aggregated profile
  */
 export function useProfile() {
   return useQuery({
     queryKey: PROFILE_KEYS.detail(),
     queryFn: async () => {
-      const data = await api.get<UserProfile>('/profile');
-      return data;
+      const data = await api.get<any>('/profile');
+      return normalizeProfileResponse(data);
     },
     staleTime: 1000 * 60 * 5, // 5 minutes
   });
@@ -43,7 +169,24 @@ export function useUpdateProfileRoot() {
 
   return useMutation({
     mutationFn: async (payload: Partial<UserProfile> | Record<string, unknown>) => {
-      return api.patch<UserProfile>('/profile', payload);
+      const raw = payload as Record<string, any>;
+      // Flatten nested `contact` object for backend PATCH /profile schema compatibility
+      const flatPayload: Record<string, unknown> = { ...raw };
+      if (raw.contact && typeof raw.contact === 'object') {
+        const c = raw.contact;
+        if (c.fullName !== undefined) flatPayload.fullName = c.fullName;
+        if (c.headline !== undefined && flatPayload.headline === undefined) flatPayload.headline = c.headline;
+        if (c.email !== undefined) flatPayload.email = c.email;
+        if (c.phone !== undefined) flatPayload.phone = c.phone;
+        if (c.location !== undefined) flatPayload.location = c.location;
+        if (c.website !== undefined) flatPayload.website = c.website;
+        if (c.linkedin !== undefined) flatPayload.linkedin = c.linkedin;
+        if (c.github !== undefined) flatPayload.github = c.github;
+        if (c.customLinks !== undefined) flatPayload.customLinks = c.customLinks;
+        delete flatPayload.contact;
+      }
+      const res = await api.patch<any>('/profile', flatPayload);
+      return normalizeProfileResponse(res);
     },
     onMutate: async (newProfileData) => {
       await queryClient.cancelQueries({ queryKey: PROFILE_KEYS.detail() });
@@ -249,7 +392,8 @@ export function useBulkAddSkills() {
 
   return useMutation({
     mutationFn: async (skills: (string | { name: string; category?: string })[]) => {
-      return api.post<SkillCategory[]>('/profile/skills/bulk', { skills });
+      const res = await api.post<any>('/profile/skills/bulk', { skills });
+      return normalizeSkillsToCategories(res?.skills ?? res);
     },
     onSuccess: (updatedSkills) => {
       const currentProfile = queryClient.getQueryData<UserProfile>(PROFILE_KEYS.detail());
@@ -272,7 +416,15 @@ export function useUpdateSkillsCategories() {
 
   return useMutation({
     mutationFn: async (skills: SkillCategory[]) => {
-      return api.patch<UserProfile>('/profile', { skills });
+      // Flatten SkillCategory[] into backend SkillItem[] ({ name, category })
+      const flatSkills = skills.flatMap((cat) =>
+        (cat.skills || []).map((name) => ({
+          name,
+          category: cat.category || 'Other',
+        }))
+      );
+      const res = await api.patch<any>('/profile', { skills: flatSkills });
+      return normalizeProfileResponse(res);
     },
     onMutate: async (skills) => {
       await queryClient.cancelQueries({ queryKey: PROFILE_KEYS.detail() });
@@ -290,6 +442,11 @@ export function useUpdateSkillsCategories() {
     onError: (_err, _variables, context) => {
       if (context?.previousProfile) {
         queryClient.setQueryData(PROFILE_KEYS.detail(), context.previousProfile);
+      }
+    },
+    onSuccess: (data) => {
+      if (data) {
+        queryClient.setQueryData(PROFILE_KEYS.detail(), data);
       }
     },
     onSettled: () => {
@@ -323,10 +480,11 @@ export function useConfirmImportResume() {
       importId: string;
       payload: ConfirmImportPayload;
     }) => {
-      return api.post<UserProfile>(
+      const res = await api.post<any>(
         `/profile/import-resume/${importId}/confirm`,
         payload
       );
+      return normalizeProfileResponse(res);
     },
     onSuccess: (updatedProfile) => {
       queryClient.setQueryData(PROFILE_KEYS.detail(), updatedProfile);
