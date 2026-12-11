@@ -311,7 +311,7 @@ export const TemplatePreviewScreen: React.FC = () => {
                   color="secondary"
                   style={styles.compilingText}
                 >
-                  Compiling LaTeX template with pdflatex...
+                  Compiling LaTeX template...
                 </Typography>
               </View>
             ) : previewMutation.error ? (
@@ -332,7 +332,7 @@ export const TemplatePreviewScreen: React.FC = () => {
                   color="secondary"
                   style={styles.compileErrorText}
                 >
-                  {previewMutation.error.message || 'Error executing pdflatex.'}
+                  {previewMutation.error.message || 'Error executing LaTeX compiler.'}
                 </Typography>
                 <Button
                   title="Retry Compilation"
